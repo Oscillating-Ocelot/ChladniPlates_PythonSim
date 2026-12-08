@@ -1,5 +1,3 @@
-"""Forced (harmonic) response of a thin free-edge plate driven through a central hub.
-Kirchhoff-Love plate, Morley FEM (scikit-fem), D4-symmetric mesh, structural damping."""
 import numpy as np, scipy.sparse as sp, scipy.sparse.linalg as sla
 from scipy.spatial import Delaunay
 from skfem import MeshTri, Basis, BilinearForm, asm
