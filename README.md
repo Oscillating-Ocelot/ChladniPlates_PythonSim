@@ -11,7 +11,7 @@ Run:  pip install scikit-fem scipy numpy matplotlib   then   python run_all.py
 * HARMONIC (forced) response at any frequency, including between resonances: base-excitation of the hub, exact mode superposition
   with structural damping (loss factor eta, default 0.01) -- cross-checked against a direct complex solve (<0.1 % difference).
 * Optional hub tilt/rocking (fraction of hub amplitude seen at the hub rim) to break symmetry.
-* 50-3000 Hz sweep in 0.25 Hz steps (`sweep_50-3000Hz.csv`, `sweep_response.png`) and same-frequency pattern pairs (`patterns_*.png`).
+* 50-1500 Hz sweep in 0.25 Hz steps (`sweep_50-3000Hz.csv`, `sweep_response.png`) and same-frequency pattern pairs (`patterns_*.png`).
   `chladni.py: Plate(...).response(f, q, tilt, eta)` returns the complex displacement at every mesh vertex for any f you pass.
 
 ## Reading the pattern images
