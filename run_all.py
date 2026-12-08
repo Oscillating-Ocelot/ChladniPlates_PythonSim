@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt, matplotlib.tri as mtri
 from scipy.signal import find_peaks
 from chladni import *
 OUT = os.environ.get('OUT', 'results'); os.makedirs(OUT, exist_ok=True); G = 9.81
-FS = np.arange(50, 3000.01, 0.25)
+FS = np.arange(50, 1500.01, 0.5)
 
 def gains(P, f, tilt=0.0, eta=0.01):
     w, c = P.response(f, tilt=tilt, eta=eta); a = np.abs(w).max()
@@ -28,7 +28,7 @@ def sheet(S, C, freqs, tilt, name, eta=0.01):
     fig.tight_layout(rect=[0, 0, 1, 0.97]); fig.savefig(f'{OUT}/{name}.png', dpi=110, facecolor='#444'); plt.close(fig)
 
 if __name__ == '__main__':
-    S, C = Plate('square', nmodes=80), Plate('circle', nmodes=80); rows = {}
+    S, C = Plate('square', nmodes=30), Plate('circle', nmodes=30); rows = {}
     tilt = 0.0
     for nm, P in [('sq', S), ('ci', C)]:
         rows[nm, tilt] = np.array([gains(P, f, tilt)[1:] for f in FS])
@@ -53,13 +53,10 @@ if __name__ == '__main__':
     fig.savefig(f'{OUT}/sweep_response.png', dpi=110)
     plt.close(fig)
     sheet(S, C, [88.75, 93.5, 357, 533.75, 1085.5, 1537.5, 1779.75], 0.0, 'patterns_ideal_symmetric_drive')
-    S_fine = Plate('square', h=2.5e-3, nmodes=80)
-    C_fine = Plate('circle', h=2.5e-3, nmodes=80)
+    S_fine = Plate('square', h=2.5e-3, nmodes=30)
+    C_fine = Plate('circle', h=2.5e-3, nmodes=30)
 
-    print("Original square:", S.f[:5])
-    print("Fine square:", S_fine.f[:5])
-    print("Original circle:", C.f[:5])
-    print("Fine circle:", C_fine.f[:5])
+    
     # mode tables
     Fr = {k: Plate(k, rc=2.5e-3, hub='free', nmodes=24) for k in ['square', 'circle']}
     with open(f'{OUT}/modes.csv', 'w', newline='') as fh:
