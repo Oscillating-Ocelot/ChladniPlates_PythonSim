@@ -1,3 +1,5 @@
+"""Forced (harmonic) response of a thin free-edge plate driven through a central hub.
+Kirchhoff-Love plate, Morley FEM (scikit-fem), D4-symmetric mesh, structural damping."""
 import numpy as np, scipy.sparse as sp, scipy.sparse.linalg as sla
 from scipy.spatial import Delaunay
 from skfem import MeshTri, Basis, BilinearForm, asm
@@ -55,7 +57,7 @@ class Plate:
         s.vd, s.fd = b.nodal_dofs[0], b.facet_dofs[0]
         x, y = m.p; hv = np.hypot(x, y) < rc + 1e-9; hf = hv[m.facets[0]] & hv[m.facets[1]]
         s.R1, s.Rx, s.Ry = b.project(lambda x: 0 * x[0] + 1.0), b.project(lambda x: x[0]), b.project(lambda x: x[1])  # exact rigid-body dof vectors
-        s.nhubfacets = int(hf.sum()); s.nring = int(hv.sum())
+        s.nhubfacets = int(hf.sum()); s.nring = int(hv.sum()); s.hubvd = s.vd[hv]
         H = list(s.vd[hv]) + (list(s.fd[hf]) if hub == 'clamped' else [])
         H = H if hub != 'free' else []; s.F = np.setdiff1d(np.arange(s.N), H)
         tri = m.t; ar = 0.5 * np.abs((x[tri[1]] - x[tri[0]]) * (y[tri[2]] - y[tri[0]]) - (x[tri[2]] - x[tri[0]]) * (y[tri[1]] - y[tri[0]]))
@@ -82,3 +84,19 @@ class Plate:
         A = ((1 + 1j * eta) * s.K - w**2 * s.M)[F][:, F].tocsc()
         u = np.zeros(s.N, complex); u[F] = sla.spsolve(A, w**2 * (s.M @ rig)[F]); return (rig + u)[s.vd]
     def rms(s, wv): return np.sqrt(np.sum(s.vw * np.abs(wv)**2) / s.area)
+
+def _modes_force(s, k=40, m_hub=0.0, ks=0.0):
+    """Force-driven hub: hub ring tied to ONE rigid vertical DOF q (mass m_hub, optional suspension ks); plate free elsewhere."""
+    F = s.F; nF = len(F); rows = np.r_[F, s.hubvd]; cols = np.r_[np.arange(nF), np.full(len(s.hubvd), nF)]
+    T = sp.csr_matrix((np.ones(len(rows)), (rows, cols)), shape=(s.N, nF + 1))
+    Kr = (T.T @ s.K @ T).tolil(); Mr = (T.T @ s.M @ T).tolil(); Kr[nF, nF] += ks; Mr[nF, nF] += m_hub
+    Kr, Mr = Kr.tocsc(), Mr.tocsc(); lam, V = sla.eigsh(Kr, k=k, M=Mr, sigma=-1.0, which='LM')
+    o = np.argsort(lam); lam, V = lam[o], V[:, o]; V = V / np.sqrt(np.einsum('ij,ij->j', V, Mr @ V))
+    s.fl, s.fq, s.fVv = lam, V[-1], (T @ V)[s.vd]; s.ff = np.sqrt(np.maximum(lam, 0)) / (2 * np.pi)
+def _response_force(s, f, eta=0.01):
+    """Displacement per unit hub force (vertex values) and hub receptance."""
+    w = 2 * np.pi * f; c = s.fq / (s.fl * (1 + 1j * eta) - w**2); return s.fVv @ c, (s.fq * c).sum()
+def _driven(s, rel=1e-4):
+    """(freq, weight) of modes the central force can excite (symmetric A1 modes), rigid-body mode excluded."""
+    w = s.fq**2; ok = (s.ff > 5) & (w > rel * w[s.ff > 5].max()); return s.ff[ok], w[ok] / w[ok].max()
+Plate.modes_force, Plate.response_force, Plate.driven = _modes_force, _response_force, _driven
