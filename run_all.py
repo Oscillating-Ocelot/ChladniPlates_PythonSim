@@ -1,10 +1,10 @@
-"""Generates every result file for the two equal-area plates (180 mm square, 203.1 mm circle, 1 mm Aluminium)."""
+"""Generates every result file for the two equal-area plates (180 mm square, 203.1 mm circle, 1 mm Al)."""
 import numpy as np, csv, os, matplotlib; matplotlib.use('Agg')
 import matplotlib.pyplot as plt, matplotlib.tri as mtri
 from scipy.signal import find_peaks
 from chladni import *
 OUT = os.environ.get('OUT', 'results'); os.makedirs(OUT, exist_ok=True); G = 9.81
-FS = np.arange(50, 1500.01, 0.5)
+FS = np.arange(50, 3000.01, 0.25)
 
 def gains(P, f, tilt=0.0, eta=0.01):
     w, c = P.response(f, tilt=tilt, eta=eta); a = np.abs(w).max()
@@ -28,35 +28,22 @@ def sheet(S, C, freqs, tilt, name, eta=0.01):
     fig.tight_layout(rect=[0, 0, 1, 0.97]); fig.savefig(f'{OUT}/{name}.png', dpi=110, facecolor='#444'); plt.close(fig)
 
 if __name__ == '__main__':
-    S, C = Plate('square', nmodes=30), Plate('circle', nmodes=30); rows = {}
-    tilt = 0.0
-    for nm, P in [('sq', S), ('ci', C)]:
-        rows[nm, tilt] = np.array([gains(P, f, tilt)[1:] for f in FS])
+    S, C = Plate('square', nmodes=80), Plate('circle', nmodes=80); rows = {}
+    for tilt in [0.0, 0.05]:
+        for nm, P in [('sq', S), ('ci', C)]:
+            rows[nm, tilt] = np.array([gains(P, f, tilt)[1:] for f in FS])
     with open(f'{OUT}/sweep_50-3000Hz.csv', 'w', newline='') as fh:
-        wr = csv.writer(fh)
-        wr.writerow(['f_Hz'] + [f'{n}_{k}_tilt0.0' for n in ['sq', 'ci'] for k in ['rms_over_hubamp', 'peak_over_hubamp', 'hubamp_um_for_1g']])
-        for i, f in enumerate(FS):
-            wr.writerow([f] + [round(rows[n, tilt][i, j], 6) for n in ['sq', 'ci'] for j in range(3)])
-    fig, ax = plt.subplots(figsize=(10, 5))
-    ax.semilogy(FS, rows['sq', tilt][:, 0], label='square')
-    ax.semilogy(FS, rows['ci', tilt][:, 0], label='circle')
-
-    for P, c in [(S, 'C0'), (C, 'C1')]:
-        for fm in P.f[P.f < 3000]:
-            ax.axvline(fm, color=c, ls=':', lw=0.5)
-
-    ax.set_title('RMS displacement / hub amplitude (symmetric excitation)')
-    ax.set_xlabel('Driving frequency (Hz)')
-    ax.set_ylabel('RMS |w| / hub amplitude')
-    ax.legend()
-    fig.tight_layout()
-    fig.savefig(f'{OUT}/sweep_response.png', dpi=110)
-    plt.close(fig)
-    sheet(S, C, [88.75, 93.5, 357, 533.75, 1085.5, 1537.5, 1779.75], 0.0, 'patterns_ideal_symmetric_drive')
-    S_fine = Plate('square', h=2.5e-3, nmodes=30)
-    C_fine = Plate('circle', h=2.5e-3, nmodes=30)
-
-    
+        wr = csv.writer(fh); wr.writerow(['f_Hz'] + [f'{n}_{k}_tilt{t}' for t in [0.0, 0.05] for n in ['sq', 'ci'] for k in ['rms_over_hubamp', 'peak_over_hubamp', 'hubamp_um_for_1g']])
+        for i, f in enumerate(FS): wr.writerow([f] + [round(rows[n, t][i, j], 6) for t in [0.0, 0.05] for n in ['sq', 'ci'] for j in range(3)])
+    fig, ax = plt.subplots(1, 2, figsize=(11, 4), sharey=True)
+    for a, tilt in zip(ax, [0.0, 0.05]):
+        a.semilogy(FS, rows['sq', tilt][:, 0], label='square'); a.semilogy(FS, rows['ci', tilt][:, 0], label='circle')
+        for P, c in [(S, 'C0'), (C, 'C1')]:
+            for fm in P.f[P.f < 500]: a.axvline(fm, color=c, ls=':', lw=0.7)
+        a.set_title(f'rms displacement / hub amplitude, hub tilt {tilt:g} (dotted = hub-fixed natural freqs)', fontsize=8); a.set_xlabel('driving frequency (Hz)'); a.legend()
+    ax[0].set_ylabel('rms |w| / hub amplitude'); fig.tight_layout(); fig.savefig(f'{OUT}/sweep_response.png', dpi=110); plt.close(fig)
+    sheet(S, C, [88.75, 93.5, 150, 220, 357, 450], 0.0, 'patterns_ideal_symmetric_drive')
+    sheet(S, C, [63, 65.5, 88.75, 93.5, 270, 292], 0.05, 'patterns_with_hub_tilt')
     # mode tables
     Fr = {k: Plate(k, rc=2.5e-3, hub='free', nmodes=24) for k in ['square', 'circle']}
     with open(f'{OUT}/modes.csv', 'w', newline='') as fh:
